@@ -1,5 +1,5 @@
 use anyhow::Result;
-use git2::{BranchType, Commit, Oid, Repository, Signature};
+use git2::{BranchType, Commit, Oid, Repository, Signature, Status};
 use indicatif::{ProgressBar, ProgressStyle};
 use std::path::Path;
 
@@ -23,7 +23,14 @@ impl GitOps {
 
     pub fn has_uncommitted_changes(&self) -> Result<bool> {
         let statuses = self.repo.statuses(None)?;
-        Ok(statuses.len() > 0)
+        for status in statuses.iter() {
+            let flags = status.status();
+            // Only check for actual changes, not untracked files
+            if flags.intersects(Status::INDEX_MODIFIED | Status::INDEX_NEW | Status::INDEX_DELETED | Status::WT_MODIFIED | Status::WT_DELETED) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub fn create_backup_branch(&self, branch_name: &str) -> Result<()> {
